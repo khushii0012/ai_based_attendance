@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Dashboard | EngageAI{% endblock %}
+{% block content %}
+<section class="hero-panel mb-4 mb-lg-5">
+  <div class="hero-copy">
+    <span class="eyebrow">AI-POWERED LEARNING INSIGHTS</span>
+    <h1>AI-Based Student Attendance &amp; Engagement Predictor</h1>
+    <p>Explore how academic and learning habits relate to student engagement. Enter a profile to get a model prediction and practical, profile-based feedback.</p>
+  </div>
+  <div class="hero-icon" aria-hidden="true">✦</div>
+</section>
+
+{% if dashboard_error %}
+  <div class="alert alert-warning" role="alert">
+    The dashboard could not load its dataset or model. {{ dashboard_error }}
+    Please generate the dataset and train the model using the README instructions.
+  </div>
+{% endif %}
+
+<section class="row g-3 mb-4">
+  <div class="col-md-6">
+    <article class="metric-card h-100">
+      <div class="metric-icon students-icon" aria-hidden="true">01</div>
+      <div><p class="metric-label">Students in dataset</p><p class="metric-value">{{ total_students|default:"—" }}</p></div>
+    </article>
+  </div>
+  <div class="col-md-6">
+    <article class="metric-card h-100">
+      <div class="metric-icon accuracy-icon" aria-hidden="true">02</div>
+      <div><p class="metric-label">Test accuracy</p><p class="metric-value">{% if accuracy is not None %}{{ accuracy }}%{% else %}—{% endif %}</p></div>
+    </article>
+  </div>
+</section>
+
+<section class="row g-4">
+  <div class="col-lg-5">
+    <article class="content-card h-100">
+      <div class="section-heading">
+        <div><span class="eyebrow">DATASET OVERVIEW</span><h2>Engagement distribution</h2></div>
+      </div>
+      <p class="text-secondary small">Share of the {{ total_students }} synthetic student profiles in each category.</p>
+      <div class="distribution-chart" role="img" aria-label="Engagement category distribution">
+        {% for item in distribution %}
+          <div class="distribution-row">
+            <div class="d-flex justify-content-between mb-2"><span class="fw-semibold">{{ item.label }}</span><span class="text-secondary">{{ item.count }} students · {{ item.percentage }}%</span></div>
+            <div class="progress" role="progressbar" aria-label="{{ item.label }} engagement share" aria-valuenow="{{ item.percentage }}" aria-valuemin="0" aria-valuemax="100">
+              <div class="progress-bar progress-{{ item.label|lower }}" style="width: {{ item.percentage }}%"></div>
+            </div>
+          </div>
+        {% empty %}
+          <p class="text-secondary">Distribution will appear after the dataset is generated.</p>
+        {% endfor %}
+      </div>
+      <div class="category-key mt-4">
+        <span><i class="key-dot low"></i>Low</span><span><i class="key-dot medium"></i>Medium</span><span><i class="key-dot high"></i>High</span>
+      </div>
+    </article>
+  </div>
+
+  <div class="col-lg-7">
+    <article class="content-card">
+      <div class="section-heading">
+        <div><span class="eyebrow">STUDENT PROFILE</span><h2>Predict engagement</h2></div>
+        <span class="required-note">All fields required</span>
+      </div>
+      <p class="text-secondary small mb-4">Enter academic and behavioral indicators. Values are validated before prediction.</p>
+      <form method="post" action="{% url 'attendance_app:dashboard' %}" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+          {% for field in form %}
+            <div class="col-sm-6">
+              <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+        <button class="btn btn-primary predict-button mt-4" type="submit">Predict engagement <span aria-hidden="true">→</span></button>
+      </form>
+    </article>
+  </div>
+</section>
+{% endblock %}

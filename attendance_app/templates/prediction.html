@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Prediction | EngageAI{% endblock %}
+{% block content %}
+<section class="prediction-wrap">
+  <article class="content-card prediction-card">
+    <span class="eyebrow">PREDICTION COMPLETE</span>
+    <div class="result-orb result-{{ result.label|lower }}" aria-hidden="true">{% if result.label == "High" %}↑{% elif result.label == "Low" %}↓{% else %}→{% endif %}</div>
+    <p class="metric-label mb-2">Predicted engagement</p>
+    <h1 class="result-title">{{ result.label }} Engagement</h1>
+    <p class="result-description">{{ result.description }}</p>
+    <div class="explanation-box">
+      <h2>How to read this result</h2>
+      <p>{{ result.explanation }}</p>
+    </div>
+    <p class="small text-secondary mt-3">This is an educational prediction from synthetic training data, not a diagnosis or a definitive measure of a student.</p>
+    <a class="btn btn-primary predict-button mt-3" href="{% url 'attendance_app:dashboard' %}">Try another profile <span aria-hidden="true">→</span></a>
+  </article>
+</section>
+{% endblock %}

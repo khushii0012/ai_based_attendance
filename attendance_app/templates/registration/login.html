@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Log in | EngageAI{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <article class="content-card auth-card">
+    <span class="eyebrow">WELCOME BACK</span>
+    <h1 class="auth-title">Log in to your account</h1>
+    <p class="text-secondary">Use your student or teacher account to continue.</p>
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
+    <form method="post">
+      {% csrf_token %}
+      {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary predict-button w-100 mt-2" type="submit">Log in</button>
+    </form>
+    <p class="small text-secondary mt-4 mb-0">New student? <a href="{% url 'attendance_app:register' %}">Create a student account</a>.</p>
+  </article>
+</section>
+{% endblock %}

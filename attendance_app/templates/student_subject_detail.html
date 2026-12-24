@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block title %}{{ subject.name }} | Student portal{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'attendance_app:student_dashboard' %}">← Back to my subjects</a>
+<section class="hero-panel subject-detail-hero mb-4">
+  <div class="hero-copy">
+    <span class="eyebrow">{{ subject.code }} · SUBJECT OVERVIEW</span>
+    <h1>{{ subject.name }}</h1>
+    <p>Teacher: {{ subject.teacher.get_full_name|default:subject.teacher.username }}</p>
+  </div>
+  {% if prediction %}
+    <span class="engagement-badge detail-badge badge-engagement-{{ prediction|lower }}">{{ prediction }} Engagement</span>
+  {% endif %}
+</section>
+
+<section class="content-card mb-4">
+  <div class="section-heading">
+    <div><span class="eyebrow">SUBJECT UPDATES</span><h2>Notices and assignments</h2></div>
+  </div>
+  {% if notices %}
+    <div class="notice-list">
+      {% for notice in notices %}
+        <article class="notice-item {% if not notice.is_read %}notice-unread{% endif %}">
+          <div class="notice-item-heading">
+            <h3>{{ notice.title }}</h3>
+            <div class="d-flex flex-wrap gap-2">
+              {% if notice.is_assignment %}<span class="notice-badge assignment-badge">Assignment</span>{% endif %}
+              {% if notice.due_soon %}<span class="notice-badge due-soon-badge">Due soon</span>{% endif %}
+              {% if not notice.is_read %}<span class="notice-badge unread-badge">New</span>{% endif %}
+            </div>
+          </div>
+          <p class="notice-message">{{ notice.message|linebreaksbr }}</p>
+          {% if notice.due_date %}<p class="notice-meta">Due {{ notice.due_date|date:"M j, Y" }}</p>{% endif %}
+          <p class="notice-meta">Posted by {{ notice.teacher.get_full_name|default:notice.teacher.username }} · {{ notice.created_at|date:"M j, Y" }}</p>
+          {% if not notice.is_read %}
+            <form method="post" action="{% url 'attendance_app:mark_notice_read' notice.id %}">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-primary" type="submit">Mark as read</button>
+            </form>
+          {% endif %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="text-secondary mb-0">No notices have been posted for this subject yet.</p>
+  {% endif %}
+</section>
+
+<section class="content-card mb-4" id="study-assistant">
+  <div class="section-heading">
+    <div><span class="eyebrow">PRIVATE STUDY SUPPORT</span><h2>Study assistant</h2></div>
+    <span class="local-only-badge">Local only</span>
+  </div>
+  <p class="text-secondary small">
+    Ask for practical study ideas or a simple explanation. Responses use this subject's latest
+    record and your suggestions on this server; your question and academic data are not sent to an external AI service.
+  </p>
+  {% if chat_history %}
+    <div class="study-chat-history" aria-live="polite">
+      {% for exchange in chat_history %}
+        <div class="chat-question"><span class="chat-label">You asked</span><p>{{ exchange.question }}</p></div>
+        <div class="chat-answer"><span class="chat-label">Study assistant</span><p>{{ exchange.answer }}</p></div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="chat-empty-state">Try asking how to prepare for a quiz, build a study routine, or understand a topic.</div>
+  {% endif %}
+  <form method="post" class="study-chat-form">
+    {% csrf_token %}
+    <label class="form-label" for="{{ chat_form.question.id_for_label }}">Your study question</label>
+    {{ chat_form.question }}
+    {% for error in chat_form.question.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+    <div class="d-flex justify-content-between align-items-center gap-2 mt-3">
+      <span class="form-text">Please avoid including personal or sensitive information.</span>
+      <button class="btn btn-primary" type="submit">Get study ideas</button>
+    </div>
+  </form>
+</section>
+
+{% if latest_record %}
+  <section class="content-card mb-4">
+    <div class="section-heading">
+      <div><span class="eyebrow">YOUR PROGRESS</span><h2>Monthly engagement and quiz trend</h2></div>
+      {% if trend == "Improved" %}
+        <span class="trend-badge trend-improved">Improved</span>
+      {% elif trend == "Declined" %}
+        <span class="trend-badge trend-declined">Declined</span>
+      {% elif trend == "Stable" %}
+        <span class="trend-badge trend-stable">Stable</span>
+      {% endif %}
+    </div>
+    {% if trend %}
+      <p class="trend-message">
+        {% if trend == "Improved" %}
+          Your engagement level improved compared to the previous month. Keep building on that progress.
+        {% elif trend == "Declined" %}
+          Your engagement level declined compared to the previous month. A few steady steps can help you get back on track.
+        {% else %}
+          Your engagement level is stable compared to the previous month. Consistency is a valuable part of progress.
+        {% endif %}
+      </p>
+    {% else %}
+      <p class="text-secondary small">A month-to-month comparison will appear when records are available for consecutive months.</p>
+    {% endif %}
+    {% if chart_data.labels %}
+      <div class="progress-chart-wrap">
+        <canvas id="student-progress-chart" role="img" aria-label="Monthly engagement score and quiz average trend"></canvas>
+      </div>
+      {{ chart_data|json_script:"student-progress-data" }}
+    {% else %}
+      <p class="text-secondary small mb-0">No monthly data is available to chart yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="content-card mb-4">
+    <div class="section-heading">
+      <div><span class="eyebrow">SMALL STEPS, STEADY PROGRESS</span><h2>Learning suggestions</h2></div>
+    </div>
+    <ul class="suggestion-list">
+      {% for suggestion in suggestions %}
+        <li><span class="suggestion-mark" aria-hidden="true">✓</span><span>{{ suggestion }}</span></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="row g-4">
+    <div class="col-lg-7">
+      <article class="content-card h-100">
+        <div class="section-heading">
+          <div><span class="eyebrow">LATEST MONTHLY RECORD</span><h2>Learning indicators</h2></div>
+          <span class="record-period">{{ latest_record.month|stringformat:"02d" }}/{{ latest_record.year }}</span>
+        </div>
+        <div class="indicator-grid">
+          <div class="indicator-item"><span>Attendance</span><strong>{{ latest_record.attendance_percentage|floatformat:1 }}%</strong></div>
+          <div class="indicator-item"><span>Quiz average</span><strong>{{ latest_record.quiz_average|floatformat:1 }}%</strong></div>
+          <div class="indicator-item"><span>Assignment completion</span><strong>{{ latest_record.assignment_completion|floatformat:1 }}%</strong></div>
+          <div class="indicator-item"><span>Late submissions</span><strong>{{ latest_record.late_submissions }}</strong></div>
+          <div class="indicator-item"><span>Class participation</span><strong>{{ latest_record.class_participation|floatformat:1 }} / 10</strong></div>
+          <div class="indicator-item"><span>LMS logins</span><strong>{{ latest_record.lms_logins }}</strong></div>
+        </div>
+      </article>
+    </div>
+    <div class="col-lg-5">
+      <article class="content-card h-100">
+        <span class="eyebrow">MODEL OUTPUT</span>
+        <h2 class="h5 mt-1">Class probabilities</h2>
+        {% if probabilities %}
+          <p class="text-secondary small">The saved Random Forest's probabilities for the latest monthly record.</p>
+          {% for item in probabilities %}
+            <div class="probability-row">
+              <div class="d-flex justify-content-between mb-2"><span class="fw-semibold">{{ item.label }}</span><span class="text-secondary">{{ item.percentage }}%</span></div>
+              <div class="progress" role="progressbar" aria-label="{{ item.label }} probability" aria-valuenow="{{ item.percentage }}" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-bar progress-{{ item.label|lower }}" style="width: {{ item.percentage }}%"></div>
+              </div>
+            </div>
+          {% endfor %}
+          <p class="small text-secondary mt-4 mb-0">Probabilities describe model confidence, not certainty about a student's ability or future outcomes.</p>
+        {% else %}
+          <p class="text-secondary mb-0">Prediction probabilities are currently unavailable.</p>
+        {% endif %}
+      </article>
+    </div>
+  </section>
+{% else %}
+  <article class="content-card">
+    <h2 class="h5">No monthly record yet</h2>
+    <p class="text-secondary mb-0">There is not a monthly engagement record for this subject yet.</p>
+  </article>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+  {% if latest_record and chart_data.labels %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+      const progressData = JSON.parse(document.getElementById("student-progress-data").textContent);
+      new Chart(document.getElementById("student-progress-chart"), {
+        type: "line",
+        data: {
+          labels: progressData.labels,
+          datasets: [
+            {
+              label: "Engagement score (Low 1 · Medium 2 · High 3)",
+              data: progressData.engagement_scores,
+              yAxisID: "engagement",
+              borderColor: "#4d61d8",
+              backgroundColor: "#4d61d8",
+              tension: 0.25
+            },
+            {
+              label: "Quiz average (%)",
+              data: progressData.quiz_averages,
+              yAxisID: "quiz",
+              borderColor: "#45b995",
+              backgroundColor: "#45b995",
+              tension: 0.25
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: "index", intersect: false },
+          scales: {
+            engagement: {
+              type: "linear",
+              position: "left",
+              min: 1,
+              max: 3,
+              ticks: {
+                stepSize: 1,
+                callback: (value) => ({1: "Low", 2: "Medium", 3: "High"})[value]
+              },
+              title: { display: true, text: "Engagement level" }
+            },
+            quiz: {
+              type: "linear",
+              position: "right",
+              min: 0,
+              max: 100,
+              grid: { drawOnChartArea: false },
+              title: { display: true, text: "Quiz average (%)" }
+            }
+          }
+        }
+      });
+    </script>
+  {% endif %}
+{% endblock %}

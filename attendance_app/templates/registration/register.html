@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Student registration | EngageAI{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <article class="content-card auth-card">
+    <span class="eyebrow">STUDENT ACCESS</span>
+    <h1 class="auth-title">Create your account</h1>
+    <p class="text-secondary">Student accounts are open for registration. Teacher accounts are created by an administrator.</p>
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+      {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text|safe }}</div>{% endif %}
+          {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+      {% endfor %}
+      <button class="btn btn-primary predict-button w-100 mt-2" type="submit">Create student account</button>
+    </form>
+    <p class="small text-secondary mt-4 mb-0">Already registered? <a href="{% url 'attendance_app:login' %}">Log in</a>.</p>
+  </article>
+</section>
+{% endblock %}

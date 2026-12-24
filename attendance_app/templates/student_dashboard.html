@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Student dashboard | EngageAI{% endblock %}
+{% block content %}
+<section class="hero-panel mb-4">
+  <div class="hero-copy">
+    <span class="eyebrow">STUDENT PORTAL</span>
+    <h1>Welcome, {{ user.first_name|default:user.username }}</h1>
+    <p>Review the latest engagement prediction and learning indicators for each of your enrolled subjects.</p>
+    <a class="btn btn-light mt-3" href="{% url 'attendance_app:dashboard' %}">Open engagement predictor</a>
+  </div>
+</section>
+{% if student_profile %}
+  <section class="content-card mb-4" id="notices">
+    <div class="section-heading">
+      <div><span class="eyebrow">CLASS UPDATES</span><h2>Notices and assignments</h2></div>
+      <span class="student-count">{{ unread_notice_count }} unread</span>
+    </div>
+    {% if notices %}
+      <div class="notice-list">
+        {% for notice in notices %}
+          <article class="notice-item {% if not notice.is_read %}notice-unread{% endif %}">
+            <div class="notice-item-heading">
+              <div>
+                <a class="notice-subject-link" href="{% url 'attendance_app:student_subject_detail' notice.subject.id %}">{{ notice.subject.name }}</a>
+                <h3>{{ notice.title }}</h3>
+              </div>
+              <div class="d-flex flex-wrap gap-2">
+                {% if notice.is_assignment %}<span class="notice-badge assignment-badge">Assignment</span>{% endif %}
+                {% if notice.due_soon %}<span class="notice-badge due-soon-badge">Due soon</span>{% endif %}
+                {% if not notice.is_read %}<span class="notice-badge unread-badge">New</span>{% endif %}
+              </div>
+            </div>
+            <p class="notice-message">{{ notice.message|linebreaksbr }}</p>
+            {% if notice.due_date %}<p class="notice-meta">Due {{ notice.due_date|date:"M j, Y" }}</p>{% endif %}
+            {% if not notice.is_read %}
+              <form method="post" action="{% url 'attendance_app:mark_notice_read' notice.id %}">
+                {% csrf_token %}
+                <button class="btn btn-sm btn-outline-primary" type="submit">Mark as read</button>
+              </form>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-secondary mb-0">No notices have been posted for your subjects yet.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% if not student_profile %}
+  <article class="content-card">
+    <h2 class="h5">Student profile not found</h2>
+    <p class="text-secondary mb-0">Your account does not have a student profile yet. Please contact your teacher or administrator.</p>
+  </article>
+{% elif subject_cards %}
+  <div class="row g-4">
+    {% for card in subject_cards %}
+      <div class="col-md-6 col-xl-4">
+        <article class="content-card subject-card h-100">
+          <div class="d-flex justify-content-between align-items-start gap-3">
+            <div>
+              <span class="eyebrow">{{ card.subject.code }}</span>
+              <h2 class="subject-card-title">{{ card.subject.name }}</h2>
+              <p class="text-secondary small mb-0">Teacher: {{ card.subject.teacher.get_full_name|default:card.subject.teacher.username }}</p>
+            </div>
+            {% if card.prediction %}
+              <span class="engagement-badge badge-engagement-{{ card.prediction|lower }}">{{ card.prediction }}</span>
+            {% else %}
+              <span class="engagement-badge badge-engagement-unavailable">Unavailable</span>
+            {% endif %}
+          </div>
+          <div class="subject-card-meta">
+            {% if card.record %}
+              <span>Latest record</span>
+              <strong>{{ card.record.month|stringformat:"02d" }}/{{ card.record.year }}</strong>
+            {% else %}
+              <span>No monthly record yet</span>
+            {% endif %}
+          </div>
+          {% if card.probabilities %}
+            <div class="probability-summary" aria-label="Prediction class probabilities">
+              {% for item in card.probabilities %}
+                <span>{{ item.label }} {{ item.percentage }}%</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <a class="btn btn-outline-primary btn-sm mt-3" href="{% url 'attendance_app:student_subject_detail' card.subject.id %}">View subject details <span aria-hidden="true">→</span></a>
+        </article>
+      </div>
+    {% endfor %}
+  </div>
+{% else %}
+  <article class="content-card">
+    <h2 class="h5">No enrolled subjects yet</h2>
+    <p class="text-secondary mb-0">Your subjects and engagement summaries will appear here after you are enrolled.</p>
+  </article>
+{% endif %}
+{% endblock %}

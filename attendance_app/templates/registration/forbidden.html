@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Access unavailable | EngageAI{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <article class="content-card auth-card text-center">
+    <span class="eyebrow">ACCESS UNAVAILABLE</span>
+    <h1 class="auth-title mt-2">This page is not available for your account</h1>
+    <p class="text-secondary">Your account must have exactly one platform role assigned. If you think this is a mistake, contact the site administrator.</p>
+    <a class="btn btn-primary predict-button mt-2" href="{% url 'attendance_app:role_redirect' %}">Continue</a>
+  </article>
+</section>
+{% endblock %}

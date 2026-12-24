@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}Teacher dashboard | EngageAI{% endblock %}
+{% block content %}
+<section class="hero-panel mb-4 mb-lg-5">
+  <div class="hero-copy">
+    <span class="eyebrow">TEACHER PORTAL</span>
+    <h1>Welcome, {{ user.first_name|default:user.username }}</h1>
+    <p>Review engagement across your subjects, identify students who may need support, and keep monthly records up to date.</p>
+  </div>
+</section>
+
+{% if dashboard_subjects %}
+  <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+    <div><span class="eyebrow">YOUR CLASSES</span><h2 class="h4 mb-0 mt-1">Subject overview</h2></div>
+    <span class="text-secondary small">{{ dashboard_subjects|length }} subject{{ dashboard_subjects|length|pluralize }}</span>
+  </div>
+  {% for item in dashboard_subjects %}
+    <section class="content-card teacher-subject-card mb-4">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">{{ item.subject.code }}</span>
+          <h2>{{ item.subject.name }}</h2>
+        </div>
+        <span class="student-count">{{ item.students|length }} enrolled student{{ item.students|length|pluralize }}</span>
+      </div>
+      <a class="btn btn-sm btn-outline-primary mb-3 align-self-start" href="{% url 'attendance_app:teacher_notice_create' item.subject.id %}">Post notice or assignment</a>
+
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <h3 class="h6 mb-3">Enrolled students</h3>
+          {% if item.students %}
+            <div class="table-responsive">
+              <table class="table align-middle teacher-student-table">
+                <thead><tr><th>Student</th><th>Latest engagement</th><th>Record</th><th></th></tr></thead>
+                <tbody>
+                  {% for student in item.students %}
+                    <tr>
+                      <td><strong>{{ student.profile.user.get_full_name|default:student.profile.user.username }}</strong><br><span class="text-secondary small">{{ student.profile.roll_number }}</span></td>
+                      <td>
+                        {% if student.latest_record %}
+                          <span class="engagement-badge badge-engagement-{{ student.latest_record.predicted_engagement|lower }}">{{ student.latest_record.get_predicted_engagement_display }}</span>
+                        {% else %}
+                          <span class="engagement-badge badge-engagement-unavailable">No record</span>
+                        {% endif %}
+                      </td>
+                      <td>
+                        {% if student.latest_record %}
+                          <span class="small text-secondary">{{ student.latest_record.month|stringformat:"02d" }}/{{ student.latest_record.year }}</span>
+                        {% else %}
+                          <span class="small text-secondary">—</span>
+                        {% endif %}
+                      </td>
+                      <td class="text-end text-nowrap">
+                        {% if student.latest_record %}
+                          <a class="btn btn-sm btn-outline-primary" href="{% url 'attendance_app:teacher_record_edit' student.latest_record.id %}">Edit record</a>
+                        {% else %}
+                          <a class="btn btn-sm btn-outline-primary" href="{% url 'attendance_app:teacher_record_create' item.subject.id student.profile.id %}">Add record</a>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="text-secondary small">No students are enrolled in this subject yet.</p>
+          {% endif %}
+        </div>
+
+        <div class="col-lg-5">
+          <div class="chart-panel">
+            <h3 class="h6">Latest engagement distribution</h3>
+            <p class="small text-secondary">One latest record per enrolled student.</p>
+            <div class="teacher-chart-wrap">
+              <canvas id="engagement-chart-{{ item.subject.id }}" aria-label="{{ item.subject.name }} engagement distribution chart" role="img"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="teacher-notices mt-4">
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <h3 class="h6 mb-0">Recent notices</h3>
+          <a class="small" href="{% url 'attendance_app:teacher_notice_create' item.subject.id %}">Create notice</a>
+        </div>
+        {% if item.notices %}
+          <ul class="teacher-notice-list">
+            {% for notice in item.notices %}
+              <li>
+                <span><strong>{{ notice.title }}</strong>{% if notice.is_assignment %} <span class="notice-badge assignment-badge">Assignment</span>{% endif %}<br><span class="text-secondary small">{{ notice.created_at|date:"M j, Y" }}{% if notice.due_date %} · Due {{ notice.due_date|date:"M j, Y" }}{% endif %}</span></span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-secondary mt-2 mb-0">No notices posted for this subject yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="attention-panel mt-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div><span class="eyebrow attention-eyebrow">FOLLOW-UP</span><h3 class="h6 mb-0 mt-1">Needs Attention</h3></div>
+          <span class="attention-count">{{ item.needs_attention|length }}</span>
+        </div>
+        {% if item.needs_attention %}
+          <ul class="attention-list">
+            {% for student in item.needs_attention %}
+              <li>
+                <span><strong>{{ student.profile.user.get_full_name|default:student.profile.user.username }}</strong> <span class="text-secondary">· {{ student.profile.roll_number }}</span></span>
+                <a href="{% url 'attendance_app:teacher_record_edit' student.latest_record.id %}">Review record →</a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="small text-secondary mb-0 mt-3">No students currently have a Low engagement prediction in this subject.</p>
+        {% endif %}
+      </div>
+    </section>
+  {% endfor %}
+  {{ chart_data|json_script:"teacher-chart-data" }}
+{% else %}
+  <article class="content-card">
+    <h2 class="h5">No subjects assigned</h2>
+    <p class="text-secondary mb-0">Subjects assigned to your teacher account will appear here. Contact an administrator if you expected to see a subject.</p>
+  </article>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+  {% if dashboard_subjects %}
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <script>
+      const teacherChartData = JSON.parse(document.getElementById("teacher-chart-data").textContent);
+      teacherChartData.forEach((item) => {
+        const canvas = document.getElementById(`engagement-chart-${item.subject_id}`);
+        if (!canvas) return;
+        new Chart(canvas, {
+          type: "doughnut",
+          data: {
+            labels: ["Low", "Medium", "High"],
+            datasets: [{
+              data: [item.distribution.Low, item.distribution.Medium, item.distribution.High],
+              backgroundColor: ["#f08a78", "#e8b94f", "#45b995"],
+              borderColor: "#ffffff",
+              borderWidth: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom" } }
+          }
+        });
+      });
+    </script>
+  {% endif %}
+{% endblock %}
